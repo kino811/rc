@@ -65,6 +65,13 @@ if wezterm.target_triple:find('windows') then
       table.insert(config.keys, { key = key, mods = 'CTRL|ALT|SHIFT', action = entry[3] })
     end
   end
+
+  -- Paste with Ctrl+Shift+V (phys: keeps it working while the Korean IME is on)
+  table.insert(config.keys, {
+    key = 'phys:V',
+    mods = 'CTRL|SHIFT',
+    action = wezterm.action.PasteFrom('Clipboard'),
+  })
 end
 
 -- Windows only: key carriers for terminal Emacs.
