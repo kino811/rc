@@ -26,6 +26,9 @@
 # system PATH, so the default works; a machine that keeps another folder ahead of
 # chocolatey\bin (e.g. C:\usr\bin) runs `install.ps1 -WrapperDir C:\usr\bin`.
 # It never registers anything to run at logon.
+# Test mode: with -HomeDir other than your real home (e.g. a scratch folder), the steps that
+# change the real machine regardless of -HomeDir are skipped: system PATH (2), the user env
+# HERDR_CONFIG_PATH (5) and install-yazi.ps1 (7, %APPDATA%\yazi). -AllowRealEnv runs them anyway.
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [string]$HomeDir = $HOME,
@@ -33,11 +36,15 @@ param(
     [string]$WrapperDir,
     [switch]$SkipPath,
     [switch]$SkipSiteLisp,
-    [switch]$SkipYazi
+    [switch]$SkipYazi,
+    [switch]$AllowRealEnv
 )
 $ErrorActionPreference = 'Stop'
 if (-not $BinDir) { $BinDir = Join-Path $HomeDir 'bin' }
 if (-not $WrapperDir) { $WrapperDir = $BinDir }
+$testHome = [IO.Path]::GetFullPath($HomeDir).TrimEnd('\') -ine [IO.Path]::GetFullPath($HOME).TrimEnd('\')
+$protectRealEnv = $testHome -and -not $AllowRealEnv
+if ($protectRealEnv) { Write-Host "Test mode (-HomeDir $HomeDir): steps that change the real machine are skipped (-AllowRealEnv runs them)." -ForegroundColor Yellow }
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $repoFwd = $repo -replace '\\', '/'
@@ -107,6 +114,8 @@ foreach ($t in $tools.Keys) {
 Write-Step "PATH: $BinDir first in the system PATH"
 if ($SkipPath) {
     Write-Info 'skipped (-SkipPath)'
+} elseif ($protectRealEnv) {
+    Write-Info 'skipped (test mode: the system PATH is real)'
 } else {
     $envKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
     $rawPath = (Get-Item $envKey).GetValue('Path', '', 'DoNotExpandEnvironmentNames')
@@ -189,7 +198,9 @@ Set-Junction (Join-Path $HomeDir '.config\herdr') (Join-Path $repo '.config\herd
 # other tools read too) is the only way off %APPDATA%\herdr. A running herdr server keeps
 # its old environment, so restart it to pick this up.
 $herdrConfig = Join-Path $HomeDir '.config\herdr\config.toml'
-if ([Environment]::GetEnvironmentVariable('HERDR_CONFIG_PATH', 'User') -eq $herdrConfig) {
+if ($protectRealEnv) {
+    Write-Info "skipped HERDR_CONFIG_PATH (test mode: user env vars are real; would be $herdrConfig)"
+} elseif ([Environment]::GetEnvironmentVariable('HERDR_CONFIG_PATH', 'User') -eq $herdrConfig) {
     Write-Info "already set: HERDR_CONFIG_PATH=$herdrConfig"
 } elseif ($dry) {
     Write-Would "set user env HERDR_CONFIG_PATH=$herdrConfig"
@@ -225,6 +236,7 @@ Set-Forwarder (Join-Path $WrapperDir 'yazi.cmd') @(
 # 7. yazi ----------------------------------------------------------------------------------
 Write-Step 'yazi (install-yazi.ps1)'
 if ($SkipYazi) { Write-Info 'skipped (-SkipYazi)' }
+elseif ($protectRealEnv) { Write-Info 'skipped (test mode: install-yazi.ps1 writes %APPDATA%\yazi)' }
 elseif ($dry) { Write-Would "pwsh -File $repo\windows\install-yazi.ps1 -WrapperDir $WrapperDir -BinDir $BinDir" }
 else { & (Join-Path $PSScriptRoot 'install-yazi.ps1') -WrapperDir $WrapperDir -BinDir $BinDir }
 
