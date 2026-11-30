@@ -39,3 +39,34 @@ type = "popup"
 command = 'pwsh -NoProfile -File "%USERPROFILE%\.config\herdr\agent-picker.ps1"'
 width = "80%"
 height = "70%"
+
+# Pane search: fuzzy-search the recent output of every pane (all workspaces),
+# Enter jumps to the pane that printed the line, Esc cancels. Preview shows the context.
+[[keys.command]]
+key = "prefix+alt+s"
+type = "popup"
+command = 'pwsh -NoProfile -File "%USERPROFILE%\.config\herdr\pane-search.ps1"'
+width = "90%"
+height = "80%"
+
+# Claude session picker: newest sessions first. Enter on a session already shown in a pane
+# (●) jumps there, a background job (◆) opens `claude attach`, others `claude --resume`
+# in a new tab in the session's cwd.
+[[keys.command]]
+key = "prefix+alt+r"
+type = "popup"
+command = 'pwsh -NoProfile -File "%USERPROFILE%\.config\herdr\session-resume.ps1"'
+width = "90%"
+height = "80%"
+
+# Command prompt (like tmux prefix+:): type a herdr command without "herdr", Tab completes
+# subcommands, flags, flag values and live pane/tab/workspace ids; @pane @tab @ws = what was
+# focused when the prompt opened. Enter runs and closes (a query result waits for a key,
+# an error stays open), Esc closes. ":" is listed in three
+# spellings because the terminal may report it as ":" or as shift+semicolon.
+[[keys.command]]
+key = ["prefix+:", "prefix+shift+:", "prefix+shift+semicolon"]
+type = "popup"
+command = 'pwsh -NoProfile -File "%USERPROFILE%\.config\herdr\herdr-prompt.ps1"'
+width = "90%"
+height = "60%"
