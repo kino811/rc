@@ -16,6 +16,8 @@
 #   5. Terminal: ~/.tmux.conf forwarder (`source-file` this repo's .tmux.conf, no admin needed);
 #      ~/.config/wezterm and ~/.config/herdr junctions; user env HERDR_CONFIG_PATH points herdr
 #      at ~/.config/herdr/config.toml (herdr reads %APPDATA%\herdr\config.toml otherwise).
+#      herdr agent skill: ~/.agents/skills/herdr/SKILL.md from `herdr --skill` (matches the
+#      installed herdr), linked as ~/.claude/skills/herdr.
 #   6. ~/bin forwarders for windows/bin: ec, ec.cmd, emacs-q, emacs-q.cmd, claude-editor.cmd,
 #      chrome-cdp.cmd. claude-editor.cmd is Claude Code's EDITOR (its settings "env").
 #      The yazi wrapper forwarder (yazi.cmd) goes to <WrapperDir> instead.
@@ -208,6 +210,33 @@ if ($protectRealEnv) {
     [Environment]::SetEnvironmentVariable('HERDR_CONFIG_PATH', $herdrConfig, 'User')
     Write-Info "set user env HERDR_CONFIG_PATH=$herdrConfig (restart the herdr server to use it)"
 }
+# herdr agent skill: SKILL.md comes from the installed herdr itself (`herdr --skill`), so it
+# matches that herdr version; run install.ps1 again after updating herdr. Claude Code finds it
+# through the ~/.claude/skills/herdr junction (same layout as `npx skills add ... -g`).
+$herdrSkillDir = Join-Path $HomeDir '.agents\skills\herdr'
+$herdrSkill = Join-Path $herdrSkillDir 'SKILL.md'
+if (-not (Get-Command herdr -ErrorAction SilentlyContinue)) {
+    Write-Warn 'herdr not found; herdr agent skill not installed (run install.ps1 again after installing herdr)'
+} else {
+    $prevEncoding = [Console]::OutputEncoding
+    try { [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $skillText = (& herdr --skill | Out-String) }
+    finally { [Console]::OutputEncoding = $prevEncoding }
+    $skillText = ($skillText -replace "`r`n", "`n").TrimEnd() + "`n"
+    $current = if (Test-Path -LiteralPath $herdrSkill) { ([IO.File]::ReadAllText($herdrSkill) -replace "`r`n", "`n").TrimEnd() + "`n" }
+    if ($LASTEXITCODE -ne 0 -or $skillText.Trim().Length -eq 0) {
+        Write-Warn '`herdr --skill` gave no output; herdr agent skill not updated'
+    } elseif ($current -ceq $skillText) {
+        Write-Info "up to date: $herdrSkill (herdr --skill)"
+    } elseif ($dry) {
+        Write-Would "write $herdrSkill from ``herdr --skill``$(if ($current) { ' (existing one moved aside)' })"
+    } else {
+        New-Item -ItemType Directory -Force -Path $herdrSkillDir | Out-Null
+        Clear-Target $herdrSkill
+        [IO.File]::WriteAllText($herdrSkill, $skillText, [Text.UTF8Encoding]::new($false))
+        Write-Info "wrote $herdrSkill from ``herdr --skill``"
+    }
+}
+Set-Junction (Join-Path $HomeDir '.claude\skills\herdr') $herdrSkillDir
 
 # 6. ~/bin forwarders ----------------------------------------------------------------------
 Write-Step "Forwarders in $BinDir"
