@@ -3,7 +3,7 @@
 # Bound in config.toml as a popup command (prefix+alt+w).
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-$OutputEncoding = [Text.Encoding]::UTF8
+$OutputEncoding = New-Object Text.UTF8Encoding($false)  # no BOM: a BOM corrupts the first fzf row
 
 $agents = (herdr agent list | ConvertFrom-Json).result.agents
 if (-not $agents) { Write-Host 'No live agents.'; Start-Sleep -Seconds 1; exit 0 }
