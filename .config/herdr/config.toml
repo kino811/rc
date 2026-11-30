@@ -87,8 +87,10 @@ key = ["prefix+!", "prefix+shift+1", "prefix+shift+!"]
 type = "shell"
 command = 'pwsh -NoProfile -File "%USERPROFILE%\.config\herdr\pane-break.ps1"'
 
-# Send pane: fzf picker for where the focused pane goes: + new tab, + new workspace, or an
-# existing tab (Enter: join on the right, Ctrl+D: join below, then balance). Focus follows.
+# Send pane: fzf picker for where the focused pane goes: + new tab, + new workspace, a tab
+# (next to its focused pane) or any pane, including panes of the current tab.
+# Enter: right of the target, Alt+Right/Left/Up/Down: right/left/above/below; then balance.
+# Focus follows.
 [[keys.command]]
 key = "prefix+alt+m"
 type = "popup"
