@@ -72,3 +72,26 @@ type = "popup"
 command = 'pwsh -NoProfile -File "%USERPROFILE%\.config\herdr\herdr-prompt.ps1"'
 width = "90%"
 height = "60%"
+
+# Balance panes (like Emacs C-x +): panes in the same direction get equal width/height
+# in the focused pane's tab. "+" may arrive as plus or shift+=.
+[[keys.command]]
+key = ["prefix+plus", "prefix+shift+="]
+type = "shell"
+command = 'pwsh -NoProfile -File "%USERPROFILE%\.config\herdr\pane-balance.ps1"'
+
+# Break pane (like tmux prefix+!): move the focused pane to a new tab and follow it.
+# "!" may arrive as "!" or shift+1. prefix+; goes back.
+[[keys.command]]
+key = ["prefix+!", "prefix+shift+1", "prefix+shift+!"]
+type = "shell"
+command = 'pwsh -NoProfile -File "%USERPROFILE%\.config\herdr\pane-break.ps1"'
+
+# Send pane: fzf picker for where the focused pane goes: + new tab, + new workspace, or an
+# existing tab (Enter: join on the right, Ctrl+D: join below, then balance). Focus follows.
+[[keys.command]]
+key = "prefix+alt+m"
+type = "popup"
+command = 'pwsh -NoProfile -File "%USERPROFILE%\.config\herdr\pane-send.ps1"'
+width = "70%"
+height = "60%"
