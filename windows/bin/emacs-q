@@ -2,5 +2,15 @@
 # emacs-q - quick terminal Emacs with a minimal config (Git Bash on Windows).
 # Usage: emacs-q [file ...]
 # Loads .emacs.d/quick-init.el from this repo instead of the full init.
+#
+# The Windows IME is switched to English while Emacs runs and put back to its
+# previous mode on exit, see windows/ime-input-mode.ps1.  The switch runs in the
+# background; the restore waits (a background job would die with the pane).
 here=$(cd "$(dirname "$0")" && pwd)
-exec emacs -nw -Q -l "$here/../../.emacs.d/quick-init.el" "$@"
+script=$(cygpath -w "$here/../ime-input-mode.ps1")
+state=$(cygpath -w "${TEMP:-/tmp}/emacs-q-ime-$$.txt")
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$script" -Enter "$state" </dev/null >/dev/null 2>&1 &
+emacs -nw -Q -l "$here/../../.emacs.d/quick-init.el" "$@"
+status=$?
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$script" -Restore "$state" </dev/null >/dev/null 2>&1
+exit $status
