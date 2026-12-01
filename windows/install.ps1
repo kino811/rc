@@ -17,7 +17,8 @@
 #      ~/.config/wezterm and ~/.config/herdr junctions; user env HERDR_CONFIG_PATH points herdr
 #      at ~/.config/herdr/config.toml (herdr reads %APPDATA%\herdr\config.toml otherwise).
 #      herdr agent skill: ~/.agents/skills/herdr/SKILL.md from `herdr --skill` (matches the
-#      installed herdr), linked as ~/.claude/skills/herdr.
+#      installed herdr), linked as ~/.claude/skills/herdr. herdr plugin ime-per-pane: cargo
+#      build (Rust MSVC toolchain), then `herdr plugin link`.
 #   6. ~/bin forwarders for windows/bin: ec, ec.cmd, emacs-q, emacs-q.cmd, claude-editor.cmd,
 #      chrome-cdp.cmd. claude-editor.cmd is Claude Code's EDITOR (its settings "env").
 #      The yazi wrapper forwarder (yazi.cmd) goes to <WrapperDir> instead.
@@ -30,7 +31,7 @@
 # It never registers anything to run at logon.
 # Test mode: with -HomeDir other than your real home (e.g. a scratch folder), the steps that
 # change the real machine regardless of -HomeDir are skipped: system PATH (2), the user env
-# HERDR_CONFIG_PATH (5) and install-yazi.ps1 (7, %APPDATA%\yazi). -AllowRealEnv runs them anyway.
+# HERDR_CONFIG_PATH and herdr plugin link (5) and install-yazi.ps1 (7, %APPDATA%\yazi). -AllowRealEnv runs them anyway.
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [string]$HomeDir = $HOME,
@@ -105,7 +106,7 @@ $tools = [ordered]@{
     'git' = 'Git for Windows'; 'pwsh' = 'PowerShell 7'; 'emacs' = 'Emacs'; 'wezterm' = 'WezTerm'
     'tmux' = 'psmux (choco install psmux)'; 'yazi' = 'yazi'; 'ya' = 'yazi (ya)'; 'fzf' = 'fzf'
     'rg' = 'ripgrep'; 'fd' = 'fd'; 'node' = 'Node.js'; 'npm' = 'Node.js (npm)'; 'gsudo' = 'gsudo'
-    'herdr' = 'herdr (choco install herdr)'
+    'herdr' = 'herdr (choco install herdr)'; 'cargo' = 'Rust (rustup, MSVC toolchain)'
 }
 foreach ($t in $tools.Keys) {
     $cmd = Get-Command $t -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -237,6 +238,34 @@ if (-not (Get-Command herdr -ErrorAction SilentlyContinue)) {
     }
 }
 Set-Junction (Join-Path $HomeDir '.claude\skills\herdr') $herdrSkillDir
+# herdr plugin ime-per-pane (Rust): `herdr plugin link` does not run its [[build]], so build
+# first. Build output stays in the repo (target/ is git-ignored). The link is recorded in
+# herdr's own state (%APPDATA%\herdr), so test mode skips it.
+$imePlugin = Join-Path $repo '.config\herdr\plugins\ime-per-pane'
+if (-not (Get-Command herdr -ErrorAction SilentlyContinue)) {
+    Write-Warn 'herdr not found; herdr plugin ime-per-pane not installed'
+} elseif (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+    Write-Warn 'cargo not found; herdr plugin ime-per-pane not built (install Rust with the MSVC toolchain, then run install.ps1 again)'
+} elseif ($dry) {
+    Write-Would "cargo build --release --manifest-path $imePlugin\Cargo.toml"
+} else {
+    & cargo build --release --quiet --manifest-path (Join-Path $imePlugin 'Cargo.toml')
+    if ($LASTEXITCODE -ne 0) { Write-Warn 'cargo build failed for herdr plugin ime-per-pane' }
+    else { Write-Info "built $imePlugin\target\release\ime-per-pane.exe" }
+}
+if (Get-Command herdr -ErrorAction SilentlyContinue) {
+    $linked = @(& herdr plugin list 2>$null | Where-Object { $_ -match '^- ime-per-pane \(' })
+    $linkedHere = $linked | Where-Object { $_ -match [regex]::Escape("[local:$imePlugin]") }
+    if ($linkedHere) { Write-Info 'already linked: herdr plugin ime-per-pane' }
+    elseif ($protectRealEnv) { Write-Info "skipped herdr plugin link (test mode: herdr's plugin list is real; would link $imePlugin)" }
+    elseif ($dry) { Write-Would "herdr plugin link $imePlugin$(if ($linked) { ' (unlink the old ime-per-pane first)' })" }
+    else {
+        if ($linked) { & herdr plugin unlink ime-per-pane }
+        & herdr plugin link $imePlugin
+        if ($LASTEXITCODE -ne 0) { Write-Warn 'herdr plugin link failed for ime-per-pane' }
+        else { Write-Info "linked herdr plugin ime-per-pane -> $imePlugin" }
+    }
+}
 
 # 6. ~/bin forwarders ----------------------------------------------------------------------
 Write-Step "Forwarders in $BinDir"
