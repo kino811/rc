@@ -24,9 +24,14 @@
   )
 
 (defun my/current-buffer-file-or-directory ()
-  "Return the current file path, or the current directory with a trailing slash."
-  (or buffer-file-name
-      (file-name-as-directory (expand-file-name default-directory))))
+  "Return the current file path, or the current directory with a trailing slash.
+In the minibuffer, use the buffer the minibuffer was started from (as
+`current-buffer-name' does), not the minibuffer itself."
+  (with-current-buffer (if (minibufferp)
+                           (window-buffer (minibuffer-selected-window))
+                         (current-buffer))
+    (or buffer-file-name
+        (file-name-as-directory (expand-file-name default-directory)))))
 
 (defun my/insert-current-buffer-file-or-directory ()
   "Insert the current file path, or the current directory."
