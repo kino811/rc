@@ -1,0 +1,32 @@
+# ime-per-pane: remember the Windows IME (Korean/English) mode per herdr pane.
+#
+# The IME mode belongs to the terminal window, so herdr panes share it.  This
+# plugin saves the mode when focus leaves a pane and restores it when focus
+# comes back, so an agent pane can stay in Korean while an Emacs pane stays in
+# English.  A new non-agent pane starts in English.  See src/main.rs.
+#
+# Install: build, then link (herdr plugin link does not run [[build]]):
+#   cargo build --release --manifest-path ~/.config/herdr/plugins/ime-per-pane/Cargo.toml
+#   herdr plugin link ~/.config/herdr/plugins/ime-per-pane
+# The event commands are relative to the plugin root (this works on Windows).
+# Debug log: create the file "debug" in the plugin state directory
+#   (%LOCALAPPDATA%\herdr\plugins\ime-per-pane); the log is ime-per-pane.log.
+id = "ime-per-pane"
+name = "ime-per-pane"
+version = "0.1.0"
+description = "Remember the Windows IME (Korean/English) mode per pane."
+min_herdr_version = "0.9.0"
+platforms = ["windows"]
+
+# Used by `herdr plugin install` from a git repository.
+[[build]]
+platforms = ["windows"]
+command = ["cargo", "build", "--release", "--quiet"]
+
+[[events]]
+on = "pane.focused"
+command = ["target/release/ime-per-pane.exe"]
+
+[[events]]
+on = "pane.closed"
+command = ["target/release/ime-per-pane.exe"]
