@@ -123,10 +123,32 @@ installed package."
 (when (my/quick-use-elpa "browse-kill-ring")
   (global-set-key (kbd "C-c o k") #'browse-kill-ring))
 
-;; The full config loads iedit at startup, which binds C-;.  Bind it here
-;; instead so iedit loads only when used.
+;; The full config loads iedit at startup, which binds its C-; keys.  Bind
+;; the same keys here instead so iedit loads only when used.  (iedit binds
+;; the other three itself only when C-; is still free when it loads.)
 (when (my/quick-use-elpa "iedit")
-  (global-set-key (kbd "C-;") #'iedit-mode))
+  (global-set-key (kbd "C-;") #'iedit-mode)
+  (define-key esc-map (kbd "C-;") #'iedit-execute-last-modification) ; C-M-;
+  (define-key help-map (kbd "C-;") #'iedit-mode-toggle-on-function)   ; C-h C-;
+  (define-key isearch-mode-map (kbd "C-;") #'iedit-mode-from-isearch))
+
+;; C-c e e: wrap the region or the thing at point with a pair, with the
+;; same extra pairs as the full config.
+(when (my/quick-use-elpa "emacs-surround")
+  (global-set-key (kbd "C-c e e") #'emacs-surround)
+  (with-eval-after-load 'emacs-surround
+    (dolist (pair '(("~" . ("~" . "~")) ("=" . ("=" . "="))
+                    ("`" . ("`" . "`")) ("<" . ("<" . ">"))
+                    ("(" . ("(" . ")")) ("{" . ("{" . "}"))))
+      (add-to-list 'emacs-surround-alist pair))))
+
+;; back-button (C-x C-<left>/<right> and friends: previous/next cursor
+;; position) costs about 0.2 s to turn on, so turn it on once Emacs has
+;; been idle for 0.5 s instead of during startup.
+(when (not (memq nil (mapcar #'my/quick-use-elpa
+                              '("back-button" "nav-flash" "smartrep"
+                                "list-utils" "persistent-soft" "pcache"))))
+  (run-with-idle-timer 0.5 nil #'back-button-mode 1))
 
 (my/quick-use-elpa "vundo")             ; M-x vundo
 
@@ -152,6 +174,16 @@ installed package."
   (global-set-key (kbd "C-c s s e s") #'swiper-all)
   (global-set-key (kbd "C-c s s e a") #'swiper-all-thing-at-point))
 
+;; Only these two counsel commands (C-c f g ripgrep, C-c f f find file),
+;; not counsel-mode, which the full config also turns on.
+(when (my/quick-use-elpa "counsel")
+  (global-set-key (kbd "C-c f g") #'counsel-rg)
+  (global-set-key (kbd "C-c f f") #'counsel-file-jump))
+
+;; C-c s r r: rg (ripgrep) menu.
+(when (and (my/quick-use-elpa "rg") (executable-find "rg"))
+  (global-set-key (kbd "C-c s r r") #'rg-menu))
+
 ;;;; Shared commands in lisp/ (same folder as the full config's ~/.emacs.d/lisp)
 
 (add-to-list 'load-path (expand-file-name "lisp" my/quick-directory))
@@ -159,12 +191,68 @@ installed package."
 ;; M-x my/html-make-single-file, and C-c C-e h s in the Org export menu.
 (require 'html-single-file nil t)
 
+;; C-c i b n / C-c i b p insert, C-c c n / C-c c p copy the buffer name and
+;; path (C-c c p copies the heading path on an Org heading).
+(my/quick-use-elpa "copyit")            ; used by C-c c p
+(when (require 'buffer-path-commands nil t)
+  (my/buffer-path-commands-setup-keys))
+
+;; Window moves C-c w h/j/k/l, buffer swaps C-c w s h/j/k/l and buffer moves
+;; C-c w m h/j/k/l, the same keys as the full config.
+(when (require 'windmove-buffer nil t)
+  (my/windmove-buffer-setup-keys))
+
+;; C-c w o: pick a window by number (loads ace-window on first use).
+(when (my/quick-use-elpa "ace-window")
+  (global-set-key (kbd "C-c w o") #'ace-window))
+
+;; Everything file search (C-c o e), same settings as the full config, but
+;; lisp/everything.el loads on the first C-c o e instead of at startup.
+;; Skipped when Everything's command line tool es.exe is not installed.
+(let ((es "C:\\Program Files\\Everything\\es.exe"))
+  (when (and (eq system-type 'windows-nt) (file-exists-p es))
+    (setq everything-cmd es
+          everything-ffap-integration nil)
+    (autoload 'everything "everything" "Search files with Everything." t)
+    (global-set-key (kbd "C-c o e") #'everything)))
+
+;;;; Perforce (C-c p 4 prefix, same as the full config)
+
+;; p4.el has no autoloaded commands, so C-c p 4 is first bound to a loader:
+;; it loads p4.el, whose `p4-global-key-prefix' setter rebinds C-c p 4 to
+;; `p4-prefix-map', and replays the keys, so the first C-c p 4 o still runs
+;; `p4-opened'.  Setting the prefix before loading also keeps p4.el off its
+;; default C-x p (the built-in project prefix).  p4 reads P4PORT, P4CLIENT
+;; etc. from `p4 set' on every call, so P4V changes apply without a restart.
+(when (my/quick-use-elpa "p4")
+  (setq p4-global-key-prefix (kbd "C-c p 4"))
+  (defun my/quick-p4-load-and-replay ()
+    "Load p4.el, then run the key sequence that called this again."
+    (interactive)
+    (require 'p4)
+    (setq unread-command-events
+          (append (listify-key-sequence (this-command-keys-vector))
+                  unread-command-events)))
+  (global-set-key (kbd "C-c p 4") #'my/quick-p4-load-and-replay))
+
 ;;;; Org display (org itself loads only when an .org file is opened)
 
 (setq org-hide-emphasis-markers t)
 (add-hook 'org-mode-hook #'org-indent-mode)
 (when (my/quick-use-elpa "org-sticky-header")
   (add-hook 'org-mode-hook #'org-sticky-header-mode))
+
+;; Same as the full config: <s TAB style templates, and C-c o a agenda.
+(with-eval-after-load 'org
+  (require 'org-tempo))
+(global-set-key (kbd "C-c o a") #'org-agenda)
+
+;;;; Dired
+
+;; dired-x (C-x C-j dired-jump, omit mode, ...), loaded with dired as in the
+;; full config, where dired-open pulls it in.
+(with-eval-after-load 'dired
+  (require 'dired-x))
 
 ;;;; Markdown (loads only when an .md file is opened)
 

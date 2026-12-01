@@ -4,22 +4,10 @@
 (require 'cl-lib)
 (require 'windmove)
 
-(let ((source (expand-file-name "../myInit.org"
-                                (file-name-directory load-file-name))))
-  (with-temp-buffer
-    (insert-file-contents source)
-    (search-forward "** windmove")
-    (search-forward "#+begin_src emacs-lisp")
-    (let ((end (save-excursion (search-forward "#+end_src") (line-beginning-position)))
-          form)
-      (while (< (point) end)
-        (skip-chars-forward " \t\r\n")
-        (when (< (point) end)
-          (setq form (read (current-buffer)))
-          (if (eq (car-safe form) 'use-package)
-              (dolist (binding (plist-get (cddr form) :bind))
-                (global-set-key (kbd (car binding)) (cdr binding)))
-            (eval form t)))))))
+(load (expand-file-name "../lisp/windmove-buffer.el"
+                        (file-name-directory load-file-name))
+      nil t)
+(my/windmove-buffer-setup-keys)
 
 (defmacro my/windmove-test-layout (&rest body)
   `(save-window-excursion
