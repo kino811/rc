@@ -254,6 +254,18 @@ installed package."
 (with-eval-after-load 'dired
   (require 'dired-x))
 
+;;;; Session per start folder
+
+;; Started without arguments (not as someone's editor), keep the open
+;; buffers and windows per start folder: ask to restore at startup, save on
+;; exit.  See lisp/emacs-q-desktop.el.  `command-line-args-left' holds the
+;; arguments after `-l quick-init.el'.
+(when (and (null command-line-args-left)
+           (require 'emacs-q-desktop nil t))
+  (let ((folder default-directory))
+    (add-hook 'emacs-startup-hook
+              (lambda () (my/emacs-q-desktop-start folder)))))
+
 ;;;; Markdown (loads only when an .md file is opened)
 
 (when (my/quick-use-elpa "markdown-mode")
