@@ -807,59 +807,15 @@ On Windows, use `eat-pty-win'.  On other platforms, use `vterm'."
                       my/eat-pty-win-directory))
       (vterm)))
 
-  (defun my/shell-here ()
-    "Open a shell for the current directory in the selected window."
-    (interactive)
-    (let* ((directory (file-name-as-directory
-                       (expand-file-name default-directory)))
-           (normalized-directory
-            (if (eq system-type 'windows-nt)
-                (downcase directory)
-              directory))
-           (shell-buffer
-            (seq-find
-             (lambda (buffer)
-               (with-current-buffer buffer
-                 (and (derived-mode-p 'shell-mode)
-                      (comint-check-proc buffer)
-                      (equal
-                       (if (eq system-type 'windows-nt)
-                           (downcase
-                            (file-name-as-directory
-                             (expand-file-name default-directory)))
-                         (file-name-as-directory
-                          (expand-file-name default-directory)))
-                       normalized-directory))))
-             (buffer-list))))
-      (if shell-buffer
-          (switch-to-buffer shell-buffer)
-        (let ((default-directory directory))
-          (shell
-           (generate-new-buffer-name
-            (format "*shell: %s*"
-                    (file-name-nondirectory
-                     (directory-file-name directory)))))))))
-
-  (defun my/eshell-toggle-current-window (&optional keep-visible)
-    "Toggle the directory Eshell buffer in the selected window.
-
-If KEEP-VISIBLE is non-nil, keep the current Eshell buffer visible."
-    (interactive)
-    (require 'eshell-toggle)
-    (if eshell-toggle--toggle-buffer-p
-        (unless keep-visible
-          (switch-to-prev-buffer))
-      (let ((buffer-name (eshell-toggle--make-buffer-name)))
-        (if (get-buffer buffer-name)
-            (switch-to-buffer buffer-name)
-          (eshell-toggle--new-buffer buffer-name)
-          (switch-to-buffer buffer-name)))))
+  ;; C-c o s s (my/shell-here) and C-c o s e (my/eshell-toggle-current-window)
+  ;; are in lisp/shell-here-commands.el, shared with quick-init.el.
+  (when (require 'shell-here-commands nil t)
+    (my/shell-here-commands-setup-keys))
 
   (use-package eshell-toggle
     :ensure t
-    :bind (("C-c o s e" . my/eshell-toggle-current-window)
-           ("C-c o s s" . my/shell-here)
-           ("C-c o s p" . my/pty-terminal)
+    :defer t
+    :bind (("C-c o s p" . my/pty-terminal)
            ("C-c o s a" . 'agent-shell-toggle))
     :config
     )
@@ -929,100 +885,10 @@ If KEEP-VISIBLE is non-nil, keep the current Eshell buffer visible."
     (require 'org-tempo)
     (require 'subr-x)
 
-    (with-eval-after-load 'ox-html
-      (setq org-html-head
-            "<style type=\"text/css\">#content { max-width: 85%; }</style>"))
-
+    ;; ob-mermaid is configured in lisp/org-common-setup.el (see below).
     (use-package ob-mermaid
       :ensure t
-      :config
-      (defun my/mermaid-cli-path ()
-        "Return the Mermaid CLI executable path."
-        (or (executable-find "mmdc.cmd")
-            (executable-find "mmdc")
-            (let ((npm-mmdc (and (getenv "APPDATA")
-                                 (expand-file-name "npm/mmdc.cmd"
-                                                   (getenv "APPDATA")))))
-              (when (and npm-mmdc (file-executable-p npm-mmdc))
-                npm-mmdc))
-            "mmdc"))
-      (setq ob-mermaid-cli-path (my/mermaid-cli-path)
-            ob-mermaid-default-config-file
-            (expand-file-name "~/.emacs.d/mermaid-config.json"))
-
-      (defun my/mermaid-add-svg-background (file)
-        "Normalize Mermaid SVG FILE for Emacs and Confluence rendering."
-        (when (and (string-equal (downcase (or (file-name-extension file) ""))
-                                 "svg")
-                   (file-exists-p file))
-          (with-temp-buffer
-            (insert-file-contents file)
-            (let ((has-background
-                   (search-forward "data-org-babel-background=\"true\"" nil t)))
-              (goto-char (point-min))
-              (unless (re-search-forward "<svg[^>]*>" nil t)
-                (error "Mermaid SVG has no root <svg> element: %s" file))
-              (let* ((root-start (match-beginning 0))
-                     (root-end (match-end 0))
-                     (root (match-string-no-properties 0)))
-                ;; viewBox="MIN-X MIN-Y WIDTH HEIGHT".  A flowchart has a 0 0
-                ;; origin, but a sequenceDiagram starts at negative
-                ;; coordinates (viewBox="-50 -10 1652 661"), so accept signed
-                ;; and decimal numbers separated by spaces or commas.
-                (unless (string-match
-                         (let ((num "\\(-?[0-9]*\\.?[0-9]+\\(?:[eE][-+]?[0-9]+\\)?\\)")
-                               (sep "[[:space:],]+"))
-                           (concat "viewBox=\"[[:space:]]*" num sep num sep
-                                   num sep num "[[:space:]]*\""))
-                         root)
-                  (error "Mermaid SVG has no usable viewBox: %s" file))
-                (let ((min-x (match-string 1 root))
-                      (min-y (match-string 2 root))
-                      (width (match-string 3 root))
-                      (height (match-string 4 root)))
-                  (setq root
-                        (replace-regexp-in-string
-                         "[[:space:]]+width=\"[^\"]*\"" "" root))
-                  (setq root
-                        (replace-regexp-in-string
-                         "[[:space:]]+height=\"[^\"]*\"" "" root))
-                  (setq root
-                        (replace-regexp-in-string
-                         "[[:space:]]+style=\"[^\"]*\"" "" root))
-                  (setq root
-                        (replace-regexp-in-string
-                         "<svg"
-                         (format "<svg width=\"%s\" height=\"%s\""
-                                 width height)
-                         root))
-                  (delete-region root-start root-end)
-                  (goto-char root-start)
-                  (insert root)
-                  ;; Cover the whole viewBox, including a negative origin
-                  ;; (a 100% rect starts at 0,0 and leaves that part clear).
-                  (unless has-background
-                    (insert
-                     (format (concat "\n<rect x=\"%s\" y=\"%s\" width=\"%s\""
-                                     " height=\"%s\" fill=\"white\""
-                                     " data-org-babel-background=\"true\"/>")
-                             min-x min-y width height)))
-                  (let ((coding-system-for-write buffer-file-coding-system))
-                    (write-region (point-min) (point-max) file nil 'silent))))))))
-
-      (defun my/org-babel-execute-mermaid-with-background (original body params)
-        "Render Mermaid with ORIGINAL and add an SVG background when requested."
-        (let ((result (funcall original body params))
-              (file (cdr (assq :file params))))
-          (when file
-            (my/mermaid-add-svg-background
-             (expand-file-name file default-directory)))
-          result))
-
-      (unless (advice-member-p
-               #'my/org-babel-execute-mermaid-with-background
-               'org-babel-execute:mermaid)
-        (advice-add 'org-babel-execute:mermaid :around
-                    #'my/org-babel-execute-mermaid-with-background)))
+      :defer t)
 
     (defun my/org-confluence-plain-inline-code (output)
       "Convert Confluence inline code markup in OUTPUT to plain text."
@@ -1116,20 +982,6 @@ If KEEP-VISIBLE is non-nil, keep the current Eshell buffer visible."
     (defvar org-export-preserve-breaks)
     (defvar org-export-with-broken-links)
 
-    (defun my/org-export-html-default-options (original backend &rest args)
-      "Use literal subscripts, preserve line breaks, and mark broken HTML links."
-      (if (org-export-derived-backend-p backend 'html)
-          (let ((org-export-with-sub-superscripts nil)
-                (org-export-preserve-breaks t)
-                (org-export-with-broken-links 'mark))
-            (apply original backend args))
-        (apply original backend args)))
-
-    (unless (advice-member-p #'my/org-export-html-default-options
-                             'org-export-as)
-      (advice-add 'org-export-as :around
-                  #'my/org-export-html-default-options))
-
     (defun my/org-export-latex-preserve-breaks (original backend &rest args)
       "Preserve source line breaks in LaTeX exports."
       (if (org-export-derived-backend-p backend 'latex)
@@ -1206,18 +1058,10 @@ If KEEP-VISIBLE is non-nil, keep the current Eshell buffer visible."
                     (message "Inserted LaTeX PDF settings"))
                 (message "LaTeX PDF settings already present")))))))
 
-    (org-babel-do-load-languages 'org-babel-load-languages
-                                 '((emacs-lisp . t)
-                                   (python . t)
-                                   ;; (ipython . t)
-                                   (C . t)
-                                   (plantuml . t)
-                                   (mermaid . t)
-                                   (shell . t)
-                                   (ditaa . t)
-                                   (eshell . t)
-                                   (gnuplot . t)
-                                   ))
+    ;; TODO keywords, HTML export defaults, Babel languages and jars, Mermaid,
+    ;; <u <m <p templates: lisp/org-common-setup.el, shared with quick-init.el.
+    (when (require 'org-common-setup nil t)
+      (my/org-common-setup))
 
 
     (defun my:ox-confluence-en--macro (name contents &optional arguments)
@@ -1245,18 +1089,6 @@ If KEEP-VISIBLE is non-nil, keep the current Eshell buffer visible."
                       (my:ox-confluence-en--macro "plantuml" contents `((type . ,language)))
                     nil)))
 
-    (setq org-plantuml-jar-path
-          (if (file-directory-p "~/rc/.emacs.d")
-              (expand-file-name "~/rc/.emacs.d/plantuml.jar")
-            (expand-file-name "~/.emacs.d/plantuml.jar")))
-
-    (add-to-list 'org-structure-template-alist
-                 '("u" . "src plantuml :file .png :exports both"))
-    (add-to-list 'org-structure-template-alist
-                 '("m" . "src mermaid :file diagram.svg :exports both"))
-    (add-to-list 'org-structure-template-alist
-                 '("p" . "src python :results file :dir . :exports both"))
-
     (when (eq system-type 'windows-nt)
       (progn (set-face-attribute 'default nil :family "Cascadia Code")
              (set-face-attribute 'default nil :height 100)
@@ -1265,24 +1097,7 @@ If KEEP-VISIBLE is non-nil, keep the current Eshell buffer visible."
              (setq face-font-rescale-alist '(("NanumBarunGothic" . 1.3)))
              )
       )
-    (setq org-ditaa-jar-path
-          (if (file-directory-p "~/rc/.emacs.d")
-              (expand-file-name "~/rc/.emacs.d/ditaa.jar")
-            (expand-file-name "~/.emacs.d/ditaa.jar")
-            )
-          )
-    (setq org-todo-keywords
-          '((sequencep "TODO" "PROGRESS" "WAITING" "DONE")))
-    (add-hook 'org-babel-after-execute-hook
-              (lambda ()
-  			  (org-redisplay-inline-images)
-                ;; (when org-inline-image-overlays
-                ;;   (org-redisplay-inline-images))
-  			  )
-  			)
     (setq org-startup-with-inline-images t)
-    (setq org-blank-before-new-entry
-  		'((heading . nil) (plain-list-item . nil)))
     )
 
   (use-package org-contrib

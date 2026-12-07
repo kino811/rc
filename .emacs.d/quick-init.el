@@ -99,6 +99,13 @@ installed package."
 (defalias 'list-buffers 'ibuffer)
 (global-set-key (kbd "C-c r") #'revert-buffer)
 
+;; Emergency exit without Ctrl or Alt: when Ctrl/Alt keys stop reaching a
+;; terminal emacs-q (seen with an editor opened by Claude Code), F12 still
+;; works.  It asks y/n for each unsaved file, then exits normally, so an
+;; edited Claude prompt can still be saved and the session hooks run.
+(unless (display-graphic-p)
+  (global-set-key (kbd "<f12>") #'save-buffers-kill-emacs))
+
 ;; Files with very long lines, and files over 1 MiB (read only, no undo,
 ;; fundamental-mode, no line numbers), stay responsive.
 (global-so-long-mode 1)
@@ -122,6 +129,15 @@ installed package."
 
 (when (my/quick-use-elpa "browse-kill-ring")
   (global-set-key (kbd "C-c o k") #'browse-kill-ring))
+
+;; bm visible bookmarks, same keys as the full config.  Neither config saves
+;; them to a file (bm-buffer-persistence is nil), so they cannot clash.
+(when (my/quick-use-elpa "bm")
+  (global-set-key (kbd "C-c m m t") #'bm-toggle)
+  (global-set-key (kbd "C-c m m n") #'bm-next)
+  (global-set-key (kbd "C-c m m p") #'bm-previous)
+  (global-set-key (kbd "C-c m m s a") #'bm-show-all)
+  (global-set-key (kbd "C-c m m s s") #'bm-show))
 
 ;; The full config loads iedit at startup, which binds its C-; keys.  Bind
 ;; the same keys here instead so iedit loads only when used.  (iedit binds
@@ -197,6 +213,14 @@ installed package."
 (when (require 'buffer-path-commands nil t)
   (my/buffer-path-commands-setup-keys))
 
+;; C-c o s s shell for the current directory, C-c o s e Eshell toggle (the
+;; full config's C-c o s p terminal and C-c o s a agent-shell are left out:
+;; heavy, and emacs-q already runs inside a terminal).
+(my/quick-use-elpa "dash")              ; required by eshell-toggle
+(my/quick-use-elpa "eshell-toggle")     ; used by C-c o s e
+(when (require 'shell-here-commands nil t)
+  (my/shell-here-commands-setup-keys))
+
 ;; Window moves C-c w h/j/k/l, buffer swaps C-c w s h/j/k/l and buffer moves
 ;; C-c w m h/j/k/l, the same keys as the full config.
 (when (require 'windmove-buffer nil t)
@@ -235,7 +259,21 @@ installed package."
                   unread-command-events)))
   (global-set-key (kbd "C-c p 4") #'my/quick-p4-load-and-replay))
 
-;;;; Org display (org itself loads only when an .org file is opened)
+;;;; Org (loads only when an .org file is opened)
+
+;; The same Org as the full config (elpa, newer than the built-in one), plus
+;; the packages Babel needs.  Only load paths here; nothing is loaded yet.
+(my/quick-use-elpa "org")
+(my/quick-use-elpa "ob-mermaid")
+(my/quick-use-elpa "gnuplot")
+
+;; TODO keywords (TODO PROGRESS WAITING DONE), HTML export defaults, Babel
+;; (plantuml, mermaid, python, ...) and Mermaid settings shared with the
+;; full config; see lisp/org-common-setup.el.  Babel languages load when a
+;; block of that language first runs, to keep opening an .org file fast.
+(with-eval-after-load 'org
+  (when (require 'org-common-setup nil t)
+    (my/org-common-setup 'lazy-babel)))
 
 (setq org-hide-emphasis-markers t)
 (add-hook 'org-mode-hook #'org-indent-mode)
