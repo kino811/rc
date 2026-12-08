@@ -304,6 +304,14 @@ installed package."
     (add-hook 'emacs-startup-hook
               (lambda () (my/emacs-q-desktop-start folder)))))
 
+;;;; INI files
+
+;; ini-mode, as in the full config; its autoloads map .ini to it.  Without
+;; it the built-in conf-mode guesses the format and, for KEY=VALUE files
+;; such as aidefault.ini, picks conf-javaprop-mode, whose comments are #,
+;; so // comment lines get the key face.
+(my/quick-use-elpa "ini-mode")
+
 ;;;; Markdown (loads only when an .md file is opened)
 
 (when (my/quick-use-elpa "markdown-mode")
