@@ -23,13 +23,19 @@ position = "bottom-right"
 next_agent = "prefix+alt+n"
 previous_agent = "prefix+alt+p"
 focus_agent = "prefix+alt+1..9"
-# Back and forth to the previously focused pane, across tabs and workspaces (tmux prefix+;).
-last_pane = "prefix+semicolon"
 # Swap the focused pane with its neighbor inside the tab (herdr `pane swap --direction`).
 swap_pane_left = "prefix+alt+left"
 swap_pane_down = "prefix+alt+down"
 swap_pane_up = "prefix+alt+up"
 swap_pane_right = "prefix+alt+right"
+
+# Previous agent (local plugin plugins/agent-mru, linked with `herdr plugin link`): back and
+# forth to the most recently visited agent pane, across tabs and workspaces, skipping the
+# shells/editors visited in between. Replaces last_pane, which stopped at any pane.
+[[keys.command]]
+key = "prefix+semicolon"
+type = "plugin_action"
+command = "agent-mru.last-agent"
 
 # Ctrl+J: WezTerm (Windows) sends it as Ctrl+Shift+F10. ctrl-j.js sends Alt+Enter (newline)
 # to a Claude Code pane and passes the key through unchanged to any other pane (Emacs: C-j).

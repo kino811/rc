@@ -1,0 +1,28 @@
+# Local plugin (rc), linked with `herdr plugin link`: jump back to the previously visited
+# agent pane, skipping the shells/editors visited in between.
+id = "agent-mru"
+name = "agent-mru"
+version = "0.1.0"
+description = "Remember the order of visited panes; jump back to the previous agent pane."
+min_herdr_version = "0.9.5"
+platforms = ["windows", "linux", "macos"]
+
+# Every pane focus is recorded (most recent first) in $HERDR_PLUGIN_STATE_DIR/mru.json.
+[[events]]
+on = "pane.focused"
+command = ["node", "record.js"]
+
+# Windows IME rule on focus: agent (claude) panes -> Korean, terminal Emacs panes -> English,
+# other panes untouched. Uses ime-mode.exe, compiled from ime-mode.cs into the state dir on
+# first use. Decisions are logged to $HERDR_PLUGIN_STATE_DIR/ime-rule.log.
+[[events]]
+on = "pane.focused"
+platforms = ["windows"]
+command = ["node", "ime-rule.js"]
+
+# Bind with: [[keys.command]] type = "plugin_action" -> agent-mru.last-agent
+[[actions]]
+id = "last-agent"
+title = "Previous agent"
+description = "Focus the most recently visited agent pane other than the current one (again: come back)."
+command = ["node", "last-agent.js"]
