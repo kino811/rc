@@ -105,8 +105,20 @@ installed package."
 ;; terminal emacs-q (seen with an editor opened by Claude Code), F12 still
 ;; works.  It asks y/n for each unsaved file, then exits normally, so an
 ;; edited Claude prompt can still be saved and the session hooks run.
+;; Before exiting it logs the recent keys and the console state to
+;; ~/.emacs-input-guard.log (see `my/w32-tty-log-diagnostics'), to find
+;; the cause next time.
+(defun my/quick-emergency-exit ()
+  "Log diagnostics for stuck Ctrl/Alt keys, then `save-buffers-kill-emacs'."
+  (interactive)
+  (when (fboundp 'my/w32-tty-log-diagnostics)
+    (message "F12: logging diagnostics before exit (a few seconds)...")
+    (redisplay)
+    (with-demoted-errors "Diagnostics failed: %S"
+      (my/w32-tty-log-diagnostics "F12 exit")))
+  (save-buffers-kill-emacs))
 (unless (display-graphic-p)
-  (global-set-key (kbd "<f12>") #'save-buffers-kill-emacs))
+  (global-set-key (kbd "<f12>") #'my/quick-emergency-exit))
 
 ;; Files with very long lines, and files over 1 MiB (read only, no undo,
 ;; fundamental-mode, no line numbers), stay responsive.

@@ -22,6 +22,9 @@
 #   powershell -NoProfile -File emacs-input-guard.ps1            # watch every emacs.exe
 #   powershell -NoProfile -File emacs-input-guard.ps1 -Once      # fix once now and exit
 #   powershell -NoProfile -File emacs-input-guard.ps1 -IntervalMs 500
+#   powershell -NoProfile -File emacs-input-guard.ps1 -TargetPid <pid> -Report -Reason "F12 exit"
+#       Log the console input mode, the processes on the console and the Emacs ancestors
+#       once, without changing anything (emacs-q runs this when F12 exits Emacs).
 #
 # Only one watching instance runs per target (named mutex).  Log: ~/.emacs-input-guard.log.
 
@@ -29,6 +32,8 @@ param(
     [int]$IntervalMs = 1000,
     [int]$TargetPid = 0,
     [switch]$Once,
+    [switch]$Report,
+    [string]$Reason = "report",
     [string]$LogPath = (Join-Path $env:USERPROFILE ".emacs-input-guard.log")
 )
 
@@ -54,7 +59,7 @@ $OpenExisting = [uint32]3
 # Reads (and repairs) the input mode of the console that $EmacsPid is attached to.
 # Returns $null for GUI Emacs (no console), otherwise an object with the mode seen, whether
 # the VT input flag was cleared, and the ids of the processes attached to that console.
-function Repair-EmacsConsole([int]$EmacsPid) {
+function Repair-EmacsConsole([int]$EmacsPid, [bool]$Repair = $true) {
     [GuardCon]::FreeConsole() | Out-Null
     if (-not [GuardCon]::AttachConsole([uint32]$EmacsPid)) { return $null }
     $result = $null
@@ -63,7 +68,7 @@ function Repair-EmacsConsole([int]$EmacsPid) {
         [uint32]$mode = 0
         if ([GuardCon]::GetConsoleMode($h, [ref]$mode)) {
             $fixed = $false
-            if ($mode -band $VtInput) {
+            if ($Repair -and ($mode -band $VtInput)) {
                 $fixed = [GuardCon]::SetConsoleMode($h, ($mode -band (-bnot $VtInput)))
             }
             $list = New-Object uint32[] 64
@@ -104,6 +109,31 @@ function Get-Uptime([int]$Id) {
 
 function Write-Log([string]$Text) {
     Add-Content -Path $LogPath -Value ("{0:yyyy-MM-dd HH:mm:ss.fff} {1}" -f (Get-Date), $Text)
+}
+
+# Emacs and its ancestors, nearest first: shows whether Claude Code (and which kind of
+# session, e.g. a background `--bg-pty-host` one) started this Emacs.
+function Get-AncestorSummary([int]$Id) {
+    $parts = @()
+    for ($i = 0; $i -lt 10 -and $Id -gt 0; $i++) {
+        $w = Get-CimInstance Win32_Process -Filter "ProcessId=$Id" -ErrorAction SilentlyContinue
+        if (-not $w) { break }
+        $cmd = "$($w.CommandLine)"
+        if ($cmd.Length -gt 160) { $cmd = $cmd.Substring(0, 160) + '...' }
+        $parts += "{0}({1}) {2}" -f $w.Name, $Id, $cmd
+        $Id = [int]$w.ParentProcessId
+    }
+    return ($parts -join ' <- ')
+}
+
+if ($Report) {
+    if ($TargetPid -le 0) { Write-Error "-Report needs -TargetPid"; exit 2 }
+    $r = Repair-EmacsConsole $TargetPid $false
+    $state = if ($null -eq $r) { "no console" } else {
+        "input mode 0x{0:X}; console: {1}" -f $r.Mode, (Get-ProcessSummary $r) }
+    Write-Log ("report for emacs pid={0} ({1}): uptime {2}; {3}; ancestors: {4}" -f `
+        $TargetPid, $Reason, (Get-Uptime $TargetPid), $state, (Get-AncestorSummary $TargetPid))
+    exit 0
 }
 
 $messages = @()

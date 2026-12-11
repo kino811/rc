@@ -89,6 +89,42 @@ powershell.exe is missing, or when the guard is already running."
                       "-ExecutionPolicy" "Bypass" "-File" script
                       "-TargetPid" (number-to-string (emacs-pid))))))))
 
+;; Ctrl/Alt keys sometimes stop working in an emacs-q opened by Claude
+;; Code (they arrive as other keys, such as <left> and <end>), with no
+;; input mode change logged by the guard.  The cause is not known yet, so
+;; the F12 emergency exit in quick-init.el records evidence first.
+(defun my/w32-tty-log-diagnostics (reason)
+  "Append REASON and the state of this Emacs to ~/.emacs-input-guard.log.
+Write the last 300 input events as Emacs read them, then run
+emacs-input-guard.ps1 -Report, which adds the console input mode, the
+processes on the console and the Emacs ancestors (which show the
+Claude Code session that started it).  Waits at most 10 seconds."
+  (when (my/w32-tty-p)
+    (let ((log (expand-file-name ".emacs-input-guard.log"
+                                 (or (getenv "USERPROFILE") "~")))
+          (script (expand-file-name "../../windows/emacs-input-guard.ps1"
+                                    my/w32-tty-directory))
+          (powershell (executable-find "powershell"))
+          (coding-system-for-write 'utf-8-unix))
+      (write-region
+       (format "%s emacs pid=%d (%s): recent keys: %s\n"
+               (format-time-string "%Y-%m-%d %H:%M:%S.%3N")
+               (emacs-pid) reason (key-description (recent-keys)))
+       nil log 'append 'silent)
+      (when (and powershell (file-exists-p script))
+        (let ((proc (make-process
+                     :name "emacs-input-guard-report"
+                     :buffer nil
+                     :connection-type 'pipe
+                     :noquery t
+                     :command (list powershell "-NoProfile" "-NonInteractive"
+                                    "-ExecutionPolicy" "Bypass" "-File" script
+                                    "-TargetPid" (number-to-string (emacs-pid))
+                                    "-Report" "-Reason" reason)))
+              (deadline (+ (float-time) 10)))
+          (while (and (process-live-p proc) (< (float-time) deadline))
+            (accept-process-output proc 0.2)))))))
+
 (defun my/w32-tty-setup ()
   "Apply all Windows console Emacs settings.
 Switch the console to UTF-8, disable C-z, translate the WezTerm
