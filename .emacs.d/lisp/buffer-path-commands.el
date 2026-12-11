@@ -5,14 +5,17 @@
 ;; `my/buffer-path-commands-setup-keys' binds:
 ;;   C-c i b n  insert the buffer name (in the minibuffer: of the buffer the
 ;;              minibuffer was started from)
-;;   C-c i b p  insert the current file path, or the directory
+;;   C-c i b p  insert the current file path, or the directory (in dired:
+;;              the file on the cursor line)
 ;;   C-c c p    copy the Org heading path on an Org heading, otherwise the
-;;              current file path (or directory)
+;;              current file path or directory (in dired: the file on the
+;;              cursor line)
 ;;   C-c c n    copy the buffer name
 
 ;;; Code:
 
 (declare-function copyit-file-pathname "copyit" (&optional file-path))
+(declare-function dired-get-filename "dired" (&optional localp no-error-if-not-filep))
 (declare-function org-at-heading-p "org" (&optional invisible-not-ok))
 (declare-function org-before-first-heading-p "org" ())
 (declare-function org-get-outline-path "org" (&optional with-self use-cache))
@@ -25,12 +28,16 @@
 
 (defun my/current-buffer-file-or-directory ()
   "Return the current file path, or the current directory with a trailing slash.
+In dired, return the absolute path of the file or directory on the cursor
+line (the dired directory on a line without one, such as the header).
 In the minibuffer, use the buffer the minibuffer was started from (as
 `current-buffer-name' does), not the minibuffer itself."
   (with-current-buffer (if (minibufferp)
                            (window-buffer (minibuffer-selected-window))
                          (current-buffer))
-    (or buffer-file-name
+    (or (and (derived-mode-p 'dired-mode)
+             (dired-get-filename nil t))
+        buffer-file-name
         (file-name-as-directory (expand-file-name default-directory)))))
 
 (defun my/insert-current-buffer-file-or-directory ()

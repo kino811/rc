@@ -53,6 +53,35 @@ there is returned."
                     #'my/insert-current-buffer-file-or-directory)
                    (buffer-file-name buf)))))
 
+(defmacro buffer-path-tests--with-dired (dir file &rest body)
+  "Run BODY in a dired buffer of a new temp directory DIR holding FILE."
+  (declare (indent 2))
+  `(let* ((,dir (file-name-as-directory (make-temp-file "buffer-path-dired-" t)))
+          (,file (expand-file-name "target.txt" ,dir)))
+     (with-temp-file ,file (insert "x"))
+     (unwind-protect
+         (save-window-excursion
+           (switch-to-buffer (dired-noselect ,dir))
+           (unwind-protect (progn ,@body)
+             (kill-buffer (current-buffer))))
+       (delete-directory ,dir t))))
+
+(ert-deftest buffer-path-dired-file-at-point ()
+  "In dired, C-c c p / C-c i b p use the file on the cursor line."
+  (buffer-path-tests--with-dired dir file
+    (dired-goto-file file)
+    (should (equal (my/current-buffer-file-or-directory) file))
+    ;; From the minibuffer, the dired buffer's cursor file too.
+    (should (equal (buffer-path-tests--in-minibuffer
+                    #'my/insert-current-buffer-file-or-directory)
+                   file))))
+
+(ert-deftest buffer-path-dired-header-line-gives-directory ()
+  "On a dired line without a file (the header), use the dired directory."
+  (buffer-path-tests--with-dired dir file
+    (goto-char (point-min))
+    (should (equal (my/current-buffer-file-or-directory) dir))))
+
 (ert-deftest buffer-path-name-in-minibuffer-uses-origin-buffer ()
   "C-c i b n in the minibuffer inserts the name of the buffer it came from."
   (buffer-path-tests--with-file-buffer buf
