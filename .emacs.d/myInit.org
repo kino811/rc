@@ -812,6 +812,12 @@ On Windows, use `eat-pty-win'.  On other platforms, use `vterm'."
   (when (require 'shell-here-commands nil t)
     (my/shell-here-commands-setup-keys))
 
+  ;; C-c t w (my/toggle-line-wrap): wrap or truncate long lines in this
+  ;; buffer, for wide Org tables under `global-visual-line-mode'.  In
+  ;; lisp/line-wrap-toggle.el, shared with quick-init.el.
+  (when (require 'line-wrap-toggle nil t)
+    (my/line-wrap-toggle-setup-keys))
+
   (use-package eshell-toggle
     :ensure t
     :defer t

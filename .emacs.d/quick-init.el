@@ -221,6 +221,11 @@ installed package."
 (when (require 'shell-here-commands nil t)
   (my/shell-here-commands-setup-keys))
 
+;; C-c t w: wrap or truncate long lines in this buffer (wide Org tables),
+;; the same key as the full config.
+(when (require 'line-wrap-toggle nil t)
+  (my/line-wrap-toggle-setup-keys))
+
 ;; Window moves C-c w h/j/k/l, buffer swaps C-c w s h/j/k/l and buffer moves
 ;; C-c w m h/j/k/l, the same keys as the full config.
 (when (require 'windmove-buffer nil t)
