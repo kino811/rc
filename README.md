@@ -10,8 +10,7 @@ my resource files
 ## New Windows machine
 
 1. Install the tools (e.g. with chocolatey): Git, PowerShell 7, Emacs, WezTerm, psmux, yazi, fzf,
-   ripgrep, fd, Node.js, gsudo, herdr, Rust (rustup, MSVC toolchain; builds the herdr plugin)
-   (WezTerm already bundles the JetBrains Mono font).
+   ripgrep, fd, Node.js, gsudo, herdr (WezTerm already bundles the JetBrains Mono font).
 2. Clone this repo to `~/rc` and run once (safe to run again):
    ```
    pwsh -File ~/rc/windows/install.ps1 -WhatIf   # see what it would change
@@ -25,7 +24,7 @@ my resource files
      over HTTPS (push URL: SSH alias `github.com-kino811`) and runs `npm ci` for eat-pty-win.
    - `~/.tmux.conf` forwarder (`source-file`), `~/.config/wezterm` junction.
    - herdr: `~/.config/herdr` junction, user env `HERDR_CONFIG_PATH`, the herdr agent skill
-     (`herdr --skill`), and the `ime-per-pane` plugin (`cargo build`, then `herdr plugin link`).
+     (`herdr --skill`), and the `agent-mru` plugin (`herdr plugin link`; node scripts, no build).
    - `~/bin` forwarders for `windows/bin` scripts, then `install-yazi.ps1`. The yazi wrapper
      forwarders (`yazi.cmd`, `yazi.ps1`) go to `-WrapperDir` (default: the same `~/bin`).
    - Existing files are kept as `<name>.bak-<time>`. Nothing is registered to run at logon.
