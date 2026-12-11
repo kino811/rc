@@ -1930,92 +1930,17 @@ displaying another window. Use =C-x b= to revisit and copy the latest result.
 ** emacs server
 possible run emacsclient.exe to attach existed emacs client.
 
-`server-running-p' only checks whether the server file exists (especially
-in TCP mode), not whether the process that created it is still alive.
-If a previous Emacs was killed abnormally (crash, force-kill, etc.),
-the stale server file survives and fools `server-running-p' into
-believing a server is already up, so a fresh Emacs never starts its own
-server. To avoid hijacking a genuinely running daemon's server while
-still recovering from stale files, check the PID recorded in the server
-file with `process-attributes' (works the same way on Windows and
-macOS/Linux) before deciding whether to delete it and start fresh.
+The server helpers (stale server file recovery, the "server" / "term"
+names, =my/server-start-named= ) are in [[file:lisp/server-commands.el][lisp/server-commands.el]], shared
+with emacs-q, which serves a =q-FOLDER= name of its own.
 #+begin_src emacs-lisp
-  (require 'server)
-
-  (defun my/server-file-path ()
-    "Return the path to the current server's server file."
-    (expand-file-name server-name
-                       (or server-socket-dir
-                           (locate-user-emacs-file "server"))))
-
-  (defun my/server-file-stale-p ()
-    "Return non-nil if this server's server file exists but its owning
-  process is no longer alive (works cross-platform via `process-attributes')."
-    (let ((file (my/server-file-path)))
-      (and (file-exists-p file)
-           (with-temp-buffer
-             (insert-file-contents file)
-             (goto-char (point-min))
-             (let* ((first-line (buffer-substring (line-beginning-position)
-                                                   (line-end-position)))
-                    (pid (car (last (split-string first-line)))))
-               (and pid
-                    (string-match-p "\\`[0-9]+\\'" pid)
-                    (not (process-attributes (string-to-number pid)))))))))
-
-  (defun my/server-default-name ()
-    "Return the server name this Emacs should use at startup.
-A terminal Emacs on Windows (emacs -nw) uses \"term\" so that it does not
-collide with the GUI Emacs, which owns the default name \"server\"."
-    (if (and (eq system-type 'windows-nt) (not (display-graphic-p)))
-        "term"
-      "server"))
-
-  (defun my/server-running-here-p ()
-    "Return non-nil if this Emacs is currently serving emacsclient."
-    (and (boundp 'server-process)
-         (processp server-process)
-         (process-live-p server-process)))
-
-  (defun my/server-start-if-free ()
-    "Start the server named `server-name' unless one is already running.
-A stale server file left by a dead Emacs is removed first."
-    (when (my/server-file-stale-p)
-      (delete-file (my/server-file-path)))
-    (unless (server-running-p)
-      (server-start)))
-
   ;; Startup: GUI (and non-Windows) use the default name, a Windows terminal
   ;; uses "term". In both cases do nothing if that server is already running.
-  (setq server-name (my/server-default-name))
-  (my/server-start-if-free)
-
-  (defun my/server-start-named ()
-    "Report this Emacs's server name, or ask for a name and start a server.
-If this Emacs already serves emacsclient, only report the server name and
-how to connect.  Otherwise read a name; an empty name selects the default
-server name \"server\".  Refuse if that server runs in another Emacs."
-    (interactive)
-    (if (my/server-running-here-p)
-        (message "This Emacs serves \"%s\" (connect with: %s)"
-                 server-name
-                 (if (equal server-name "server")
-                     "emacsclient FILE"
-                   (format "emacsclient --server-file=%s FILE" server-name)))
-      (let* ((input (string-trim
-                     (read-string "Server name (empty = default \"server\"): ")))
-             (name (if (string-empty-p input) "server" input)))
-        (setq server-name name)
-        (when (my/server-file-stale-p)
-          (delete-file (my/server-file-path)))
-        (if (server-running-p)
-            (user-error "Server \"%s\" is already running in another Emacs" name)
-          (server-start)
-          (message "Started server \"%s\" (connect with: %s)"
-                   name
-                   (if (equal name "server")
-                       "emacsclient FILE"
-                     (format "emacsclient --server-file=%s FILE" name)))))))
+  (if (require 'server-commands nil t)
+      (progn
+        (setq server-name (my/server-default-name))
+        (my/server-start-if-free))
+    (message "server-commands.el not found in ~/.emacs.d/lisp; no server started"))
 
   (defun my/open-in-gui ()
     "Open the file at point (dired) or the current file in the GUI Emacs.

@@ -4,8 +4,10 @@
 ;; A quick editor (like nvim) that starts without package.el or the full
 ;; myInit.org.  A few packages already installed by the full config are
 ;; loaded straight from ~/.emacs.d/elpa (each is skipped when missing).
-;; It does not start a server or write shared state files (recentf,
-;; savehist), so it never conflicts with the full Emacs.
+;; It does not write shared state files (recentf, savehist), so it never
+;; conflicts with the full Emacs.  Its server has a name of its own
+;; (q-FOLDER, see the Server section), never the full config's "server"
+;; or "term".
 
 ;;; Code:
 
@@ -308,6 +310,23 @@ installed package."
   (let ((folder default-directory))
     (add-hook 'emacs-startup-hook
               (lambda () (my/emacs-q-desktop-start folder)))))
+
+;;;; Server
+
+;; Each emacs-q serves a short name from its start folder (q-FOLDER, or
+;; q-FOLDER-2 ... when taken) so an AI agent in another pane can reach it
+;; with `emacsclient --server-file=q-FOLDER'.  The name is shown on a
+;; one-line tab bar at the top; M-x my/emacs-q-server-info copies it.  Not
+;; when opened as Claude Code's editor (claude-editor.cmd sets
+;; EMACS_Q_NO_SERVER).  Started after the desktop restore (depth 90) so
+;; the restored frame keeps the tab bar.  See lisp/emacs-q-server.el.
+(when (and (not noninteractive)
+           (not (getenv "EMACS_Q_NO_SERVER"))
+           (require 'emacs-q-server nil t))
+  (let ((folder default-directory))
+    (add-hook 'emacs-startup-hook
+              (lambda () (my/emacs-q-server-start folder))
+              90)))
 
 ;;;; INI files
 
