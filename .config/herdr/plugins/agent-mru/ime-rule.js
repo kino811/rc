@@ -7,6 +7,9 @@
 // prefix actions and can leave it off after a tab/workspace switch, so this waits 0.5 s,
 // applies the rule, and checks again 0.4 s later.
 //   node ime-rule.js --pane w1:p3 --dry-run   prints the decision only
+// It never overrides the user: any key or mouse input after the focus change (for example the
+// prefix key of the next herdr command, which switches the IME itself) cancels the change.
+const t0 = Date.now();
 const fs = require('fs'), path = require('path');
 const { execFileSync } = require('child_process');
 const herdr = process.env.HERDR_BIN_PATH || 'herdr';
@@ -65,22 +68,27 @@ if (!ensureHelper()) process.exit(0);
 const run = (...a) => { try { return execFileSync(helper, a, { encoding: 'utf8' }).trim(); } catch (e) { return `exit ${e.status}`; } };
 // An agent pane showing Claude Code's Ctrl+G editor (Emacs) is an Emacs pane right now.
 // Session started in the pane: the editor runs below the pane's claude process. Background
-// session viewed through `claude agents` / `claude attach`: it runs below the background
-// host instead, so look at the screen for the editor's temp file ("claude-prompt-<id>.md").
+// session shown in the pane (`claude agents`, `claude attach`, or a normal session's agents
+// view opened with Left): it runs below the background host instead, so the screen is checked
+// for the editor's temp file ("claude-prompt-<id>.md") - only when some Emacs runs under a
+// claude process at all, because reading the screen takes 0.5-2 s.
 function editorOnScreen() {
   try {
     const screen = execFileSync(herdr, ['pane', 'read', pane, '--source', 'visible'], { encoding: 'utf8' });
     return /claude-prompt-[0-9a-f-]+\.md/i.test(screen);
   } catch { return false; }
 }
-const bgView = fg.some(x => /\b(agents|attach)\b/.test((x.argv || []).join(' ')));
 const agentEmacs = isAgent && !isEmacs &&
-  (fg.some(x => x.pid && run('has-descendant', String(x.pid), 'emacs') === '') || (bgView && editorOnScreen()));
+  (fg.some(x => x.pid && run('has-descendant', String(x.pid), 'emacs') === '') ||
+   (run('exists-under', 'claude', 'emacs') === '' && editorOnScreen()));
 const want = (isEmacs || agentEmacs) ? 'en' : 'ko';
 const names_ = (isAgent ? [agent] : []).concat(names, agentEmacs ? ['emacs (child)'] : [], title && !isAgent ? [`title:${title}`] : []);
 if (dryRun) { console.log(JSON.stringify({ pane, what: names_, mode: want })); process.exit(0); }
 
-const first = run('set', want);
+// "quiet since the hook started": input within (now - t0) means the user acted after the focus
+// change; the input that caused the focus change itself came before t0.
+const quiet = () => String(Math.max(0, Date.now() - t0 - 30));
+const first = run('set', want, quiet());
 sleep(400);
-const again = stillFocused() ? run('set', want) : 'moved';
+const again = !stillFocused() ? 'moved' : first.includes('busy') ? 'skipped' : run('set', want, quiet());
 log(`${pane} [${names_.join(',')}] -> ${want}: ${first} / ${again}`);
