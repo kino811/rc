@@ -6,7 +6,12 @@
 # The Windows IME is switched to English while Emacs runs and put back to its
 # previous mode on exit, see windows/ime-input-mode.ps1.  The switch runs in the
 # background; the restore waits (a background job would die with the pane).
+# Inside herdr the switch is skipped, except as Claude Code's editor; see
+# emacs-q.cmd for why.
 here=$(cd "$(dirname "$0")" && pwd)
+if [ "$HERDR_ENV" = 1 ] && [ -z "$EMACS_Q_NO_SERVER" ]; then
+    exec emacs -nw -Q -l "$here/../../.emacs.d/quick-init.el" "$@"
+fi
 script=$(cygpath -w "$here/../ime-input-mode.ps1")
 state=$(cygpath -w "${TEMP:-/tmp}/emacs-q-ime-$$.txt")
 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$script" -Enter "$state" </dev/null >/dev/null 2>&1 &
