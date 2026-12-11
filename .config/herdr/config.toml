@@ -28,6 +28,8 @@ swap_pane_left = "prefix+alt+left"
 swap_pane_down = "prefix+alt+down"
 swap_pane_up = "prefix+alt+up"
 swap_pane_right = "prefix+alt+right"
+# prefix+o is taken by agent-mru.attention below (works without a visible toast).
+open_notification_target = ""
 
 # Previous agent (local plugin plugins/agent-mru, linked with `herdr plugin link`): back and
 # forth to the most recently visited agent pane, across tabs and workspaces, skipping the
@@ -36,6 +38,13 @@ swap_pane_right = "prefix+alt+right"
 key = "prefix+semicolon"
 type = "plugin_action"
 command = "agent-mru.last-agent"
+
+# Agent waiting for me (agent-mru): blocked first, then done (unseen), most recent first; again ->
+# the next one. Replaces open_notification_target, which only followed a visible toast.
+[[keys.command]]
+key = "prefix+o"
+type = "plugin_action"
+command = "agent-mru.attention"
 
 # Ctrl+J: WezTerm (Windows) sends it as Ctrl+Shift+F10. ctrl-j.js sends Alt+Enter (newline)
 # to a Claude Code pane and passes the key through unchanged to any other pane (Emacs: C-j).

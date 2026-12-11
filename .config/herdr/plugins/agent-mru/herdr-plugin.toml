@@ -26,3 +26,10 @@ id = "last-agent"
 title = "Previous agent"
 description = "Focus the most recently visited agent pane other than the current one (again: come back)."
 command = ["node", "last-agent.js"]
+
+# Bind with: [[keys.command]] type = "plugin_action" -> agent-mru.attention
+[[actions]]
+id = "attention"
+title = "Agent waiting for me"
+description = "Focus an agent that needs input (blocked) or finished unseen (done), most recent first."
+command = ["node", "attention.js"]
