@@ -19,8 +19,8 @@
 #      herdr agent skill: ~/.agents/skills/herdr/SKILL.md from `herdr --skill` (matches the
 #      installed herdr), linked as ~/.claude/skills/herdr. herdr plugin agent-mru
 #      (node scripts): `herdr plugin link`.
-#   6. ~/bin forwarders for windows/bin: ec, ec.cmd, emacs-q, emacs-q.cmd, claude-editor.cmd,
-#      chrome-cdp.cmd. claude-editor.cmd is Claude Code's EDITOR (its settings "env").
+#   6. ~/bin forwarders for windows/bin: ec, ec.cmd, emacs-q, emacs-q.cmd, emacs-q-servers,
+#      emacs-q-servers.cmd, claude-editor.cmd, chrome-cdp.cmd. claude-editor.cmd is Claude Code's EDITOR (its settings "env").
 #      The yazi wrapper forwarder (yazi.cmd) goes to <WrapperDir> instead.
 #   7. yazi: runs install-yazi.ps1 with -WrapperDir <WrapperDir> -BinDir <BinDir>
 #      (yazi.ps1 wrapper in WrapperDir, yazi-pane-open.cmd in BinDir).
@@ -263,14 +263,14 @@ if (-not (Get-Command herdr -ErrorAction SilentlyContinue)) {
 
 # 6. ~/bin forwarders ----------------------------------------------------------------------
 Write-Step "Forwarders in $BinDir"
-foreach ($name in 'ec', 'emacs-q') {
+foreach ($name in 'ec', 'emacs-q', 'emacs-q-servers') {
     Set-Forwarder (Join-Path $BinDir $name) @(
         '#!/bin/sh',
         '# Forwarder: the real script lives in the rc repo.',
         "exec `"$repoFwd/windows/bin/$name`" `"`$@`""
     ) -Lf
 }
-foreach ($name in 'ec.cmd', 'emacs-q.cmd', 'claude-editor.cmd', 'chrome-cdp.cmd') {
+foreach ($name in 'ec.cmd', 'emacs-q.cmd', 'emacs-q-servers.cmd', 'claude-editor.cmd', 'chrome-cdp.cmd') {
     Set-Forwarder (Join-Path $BinDir $name) @(
         '@echo off',
         "rem Forwarder: the real script lives in the rc repo (windows/bin/$name).",

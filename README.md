@@ -40,6 +40,8 @@ my resource files
 
 - `windows/bin` (reached through forwarders in `~/bin`)
   - `emacs-q`, `emacs-q.cmd`: quick terminal Emacs with `.emacs.d/quick-init.el`.
+  - `emacs-q-servers`, `emacs-q-servers.cmd`: list the running emacs-q servers (q-FOLDER names),
+    so AI agents in other panes can reach them.
   - `ec`, `ec.cmd`: `emacsclient`.
   - `chrome-cdp.cmd`: Chrome with CDP on port 9223 and a dedicated profile.
   - `yazi.ps1`, `yazi.cmd`: `yazi` wrappers; q/Q move the shell to yazi's last folder. Their
